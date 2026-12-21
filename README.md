@@ -84,3 +84,7 @@ The key answers:
 - Step 6: can the member read **and** write after picking?
 
 When finished, delete the test Sheet from Drive A and, if you like, the `fincash-test` repository.
+
+## Android test app
+`download.html` (https://ptlpranav2504.github.io/fincash-test/download.html) offers `fincash.apk`, a test build of the app.
+It is a copy of the private repo's latest test build, made by hand: it does not update by itself.
