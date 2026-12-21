@@ -86,5 +86,5 @@ The key answers:
 When finished, delete the test Sheet from Drive A and, if you like, the `fincash-test` repository.
 
 ## Android test app
-`download.html` (https://ptlpranav2504.github.io/fincash-test/download.html) offers `fincash.apk`, a test build of the app.
+`download.html` (https://ptlpranav2504.github.io/fincash-test/download.html) offers `fincash-<build>.apk`, a test build of the app (a new file name per build, so no cached copy is served).
 It is a copy of the private repo's latest test build, made by hand: it does not update by itself.
