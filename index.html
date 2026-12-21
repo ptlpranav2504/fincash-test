@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Fincash sharing test</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; padding: 24px; max-width: 720px; margin-inline: auto;
+      background: #090C0B; color: #F4F7F5;
+      font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    h1 { font-size: 28px; margin: 0 0 4px; }
+    h2 { font-size: 20px; margin: 0 0 6px; }
+    p.lead, .hint { color: #C4CDC9; }
+    .hint { font-size: 15px; margin: 0 0 12px; }
+    section {
+      border: 1px solid rgba(255,255,255,.14); border-radius: 22px;
+      background: linear-gradient(rgba(255,255,255,.07), rgba(255,255,255,.04));
+      padding: 20px; margin: 20px 0;
+    }
+    button {
+      display: block; width: 100%; min-height: 56px; padding: 14px 20px;
+      border: 0; border-radius: 999px; cursor: pointer;
+      font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1.2;
+      background: linear-gradient(#4DF0B2, #27C98C); color: #06150F;
+    }
+    button.secondary { background: transparent; color: #F4F7F5; border: 1px solid rgba(255,255,255,.14); min-height: 44px; font-size: 15px; margin-top: 10px; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    input {
+      display: block; width: 100%; box-sizing: border-box; min-height: 52px; margin: 0 0 12px;
+      padding: 12px 16px; border-radius: 22px; border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05); color: #F4F7F5; font: inherit;
+    }
+    label { display: block; font-size: 15px; color: #C4CDC9; margin-bottom: 6px; }
+    .results { margin-top: 12px; }
+    .result { margin-top: 10px; padding: 12px 14px; border-radius: 14px; }
+    .result.pass { background: rgba(53,224,161,.12); border: 1px solid rgba(53,224,161,.5); }
+    .result.fail { background: rgba(255,69,58,.12); border: 1px solid rgba(255,69,58,.6); }
+    .result.info { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); }
+    .tag { font-weight: 800; margin-right: 8px; }
+    .pass .tag { color: #35E0A1; }
+    .fail .tag { color: #FF453A; }
+    .info .tag { color: #C4CDC9; }
+    .result a { color: #35E0A1; word-break: break-all; }
+    pre.raw {
+      margin: 8px 0 0; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.35);
+      font-size: 13px; white-space: pre-wrap; word-break: break-word; color: #C4CDC9;
+    }
+    #who { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Fincash sharing test</h1>
+  <p class="lead">
+    A throwaway page to check whether Google Sheets sharing works when the app only has the
+    <strong>drive.file</strong> permission (it can only see files it created, or files you hand to it).
+    Nothing is saved on this page. Closing the tab forgets everything.
+  </p>
+
+  <section>
+    <h2>1. Sign in with Google</h2>
+    <p class="hint">Asks Google for one permission only: drive.file.</p>
+    <button id="btnSignIn" disabled>Loading Google…</button>
+    <button id="btnSignOut" class="secondary" hidden>Sign out (to switch to the other account)</button>
+    <p class="hint" style="margin-top:12px">Signed in as: <span id="who">nobody yet</span></p>
+    <div class="results" id="out1"></div>
+  </section>
+
+  <section>
+    <h2>2. Create test Sheet</h2>
+    <p class="hint">Makes a Sheet called “Fincash sharing test” in your Drive and writes one row: today’s date, Coffee, 5.00.</p>
+    <button id="btnCreate" disabled>Create test Sheet</button>
+    <div class="results" id="out2"></div>
+  </section>
+
+  <section>
+    <h2>3. Share with another account</h2>
+    <p class="hint">Gives the other account editor access to the Sheet from step 2. Google emails them a link.</p>
+    <label for="shareEmail">Other account’s email</label>
+    <input id="shareEmail" type="email" autocomplete="off" placeholder="friend@gmail.com" />
+    <button id="btnShare" disabled>Share with another account</button>
+    <div class="results" id="out3"></div>
+  </section>
+
+  <section>
+    <h2>4. Open a Sheet someone shared with me</h2>
+    <p class="hint">Sign in as the OTHER account first. Opens Google’s file picker (spreadsheets only). Then reads the Sheet and adds a row: today’s date, Lunch, 12.00.
+      If you can’t see the Sheet, type its name into the picker’s search box.</p>
+    <button id="btnPick" disabled>Open a Sheet someone shared with me</button>
+    <div class="results" id="out4"></div>
+  </section>
+
+  <section>
+    <h2>5. Try without picking</h2>
+    <p class="hint">Paste the ID or full link of a shared Sheet that you have NOT picked in step 4 (in this browser, with this account).
+      This shows whether Google blocks the app when the file wasn’t picked.</p>
+    <label for="sheetId">Sheet ID or link</label>
+    <input id="sheetId" type="text" autocomplete="off" placeholder="1AbC… or https://docs.google.com/spreadsheets/d/…" />
+    <button id="btnDirect" disabled>Try without picking</button>
+    <div class="results" id="out5"></div>
+  </section>
+
+  <script src="config.js"></script>
+  <script>
+    'use strict';
+
+    // The only permission this page ever asks for.
+    const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
+    const DRIVE = 'https://www.googleapis.com/drive/v3';
+
+    // Kept in memory only. Never written to storage, cookies or the console.
+    let accessToken = null;
+    let tokenClient = null;
+    let createdSheetId = null;
+    let gisReady = false;
+    let pickerReady = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    // ---------- Showing results ----------
+
+    function clearOut(outId) { $(outId).replaceChildren(); }
+
+    // kind: 'pass' | 'fail' | 'info'. All text is set with textContent (never as HTML).
+    function show(outId, kind, message, raw, link) {
+      const box = document.createElement('div');
+      box.className = 'result ' + kind;
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = kind === 'pass' ? 'PASS' : kind === 'fail' ? 'FAIL' : 'NOTE';
+      box.append(tag, document.createTextNode(message));
+      if (link) {
+        const p = document.createElement('div');
+        const a = document.createElement('a');
+        a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = link;
+        p.append(a);
+        box.append(p);
+      }
+      if (raw !== undefined && raw !== null && raw !== '') {
+        const pre = document.createElement('pre');
+        pre.className = 'raw';
+        pre.textContent = typeof raw === 'string' ? raw : JSON.stringify(raw, null, 2);
+        box.append(pre);
+      }
+      $(outId).append(box);
+    }
+
+    // Plain-English meaning of common Google error codes.
+    function explain(status) {
+      switch (status) {
+        case 400: return 'Google rejected the request as malformed (check the email or Sheet ID).';
+        case 401: return 'Not signed in, or the sign-in expired. Sign in again.';
+        case 403: return 'Google refused: this app is not allowed to do that with this file.';
+        case 404: return 'Google says the file does not exist for this app. With drive.file, files the app was not given look like they don’t exist.';
+        case 429: return 'Too many requests. Wait a minute and try again.';
+        default:  return status ? 'Google returned an error (HTTP ' + status + ').' : 'The request did not reach Google (network problem?).';
+      }
+    }
+
+    // Calls a Google REST endpoint with the token. Throws an object with status and raw body on failure.
+    async function callGoogle(method, url, body) {
+      const opts = { method, headers: { Authorization: 'Bearer ' + accessToken } };
+      if (body !== undefined) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      let res;
+      try {
+        res = await fetch(url, opts);
+      } catch (e) {
+        throw { status: 0, raw: String(e) };
+      }
+      const text = await res.text();
+      let data = text;
+      try { data = text ? JSON.parse(text) : {}; } catch (e) { /* keep raw text */ }
+      if (!res.ok) throw { status: res.status, raw: data };
+      return data;
+    }
+
+    function today() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    function sheetUrl(id) { return 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/edit'; }
+
+    // Accepts a bare ID or a full Sheets link.
+    function parseSheetId(input) {
+      const s = input.trim();
+      const m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+      if (m) return m[1];
+      return /^[a-zA-Z0-9_-]+$/.test(s) ? s : null;
+    }
+
+    function needSignIn(outId) {
+      if (accessToken) return false;
+      show(outId, 'fail', 'You are not signed in. Do step 1 first.');
+      return true;
+    }
+
+    function configProblem() {
+      const missing = [];
+      if (typeof CLIENT_ID === 'undefined' || CLIENT_ID.startsWith('PASTE_')) missing.push('CLIENT_ID');
+      if (typeof API_KEY === 'undefined' || API_KEY.startsWith('PASTE_')) missing.push('API_KEY');
+      if (typeof PROJECT_NUMBER === 'undefined' || PROJECT_NUMBER.startsWith('PASTE_')) missing.push('PROJECT_NUMBER');
+      return missing;
+    }
+
+    function setButtons() {
+      const signedIn = !!accessToken;
+      $('btnSignIn').disabled = !gisReady;
+      $('btnSignIn').textContent = gisReady ? (signedIn ? 'Sign in again' : 'Sign in with Google') : 'Loading Google…';
+      $('btnSignOut').hidden = !signedIn;
+      $('btnCreate').disabled = !signedIn;
+      $('btnShare').disabled = !signedIn;
+      $('btnPick').disabled = !(signedIn && pickerReady);
+      $('btnDirect').disabled = !signedIn;
+    }
+
+    // ---------- 1. Sign in ----------
+
+    // Called when https://accounts.google.com/gsi/client has loaded.
+    function gisLoaded() {
+      const missing = configProblem();
+      if (missing.length) {
+        show('out1', 'fail', 'config.js is not filled in yet: ' + missing.join(', ') + '. See README.md.');
+        return;
+      }
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPE,
+        callback: onToken,
+      });
+      gisReady = true;
+      setButtons();
+    }
+
+    function signIn() {
+      clearOut('out1');
+      // 'consent' shows Google's account chooser and permission screen.
+      tokenClient.requestAccessToken({ prompt: 'consent' });
+    }
+
+    async function onToken(resp) {
+      if (resp.error !== undefined) {
+        show('out1', 'fail', 'Google did not sign you in.', resp);
+        return;
+      }
+      accessToken = resp.access_token;
+      setButtons();
+
+      // Which permissions did Google actually give?
+      const granted = (resp.scope || '').split(' ').filter(Boolean);
+      if (granted.length === 1 && granted[0] === SCOPE) {
+        show('out1', 'pass', 'Signed in. Google gave this page only the drive.file permission.', 'scope: ' + resp.scope);
+      } else if (granted.length === 0) {
+        show('out1', 'info', 'Signed in, but Google did not say which permissions it gave.');
+      } else {
+        show('out1', 'fail', 'Signed in, but Google gave more or different permissions than drive.file.', 'scope: ' + resp.scope);
+      }
+
+      // drive.file is enough to ask Drive who is signed in.
+      try {
+        const about = await callGoogle('GET', DRIVE + '/about?fields=' + encodeURIComponent('user(emailAddress)'));
+        $('who').textContent = (about.user && about.user.emailAddress) || 'unknown (Google did not share the email)';
+      } catch (e) {
+        $('who').textContent = 'unknown';
+        show('out1', 'fail', 'Could not read the signed-in email. ' + explain(e.status), e.raw);
+      }
+    }
+
+    function signOut() {
+      if (accessToken) google.accounts.oauth2.revoke(accessToken, () => {});
+      accessToken = null;
+      $('who').textContent = 'nobody yet';
+      clearOut('out1');
+      show('out1', 'info', 'Signed out. Sign in again to use another account.');
+      setButtons();
+    }
+
+    // ---------- 2. Create test Sheet ----------
+
+    async function createSheet() {
+      clearOut('out2');
+      if (needSignIn('out2')) return;
+      $('btnCreate').disabled = true;
+      try {
+        const sheet = await callGoogle('POST', SHEETS, { properties: { title: 'Fincash sharing test' } });
+        createdSheetId = sheet.spreadsheetId;
+        show('out2', 'pass', 'Created the Sheet. Its ID is ' + createdSheetId, null, sheet.spreadsheetUrl || sheetUrl(createdSheetId));
+      } catch (e) {
+        show('out2', 'fail', 'Could not create the Sheet. ' + explain(e.status), e.raw);
+        $('btnCreate').disabled = false;
+        return;
+      }
+      try {
+        await callGoogle('POST',
+          SHEETS + '/' + encodeURIComponent(createdSheetId) + '/values/' + encodeURIComponent('A1:C1') +
+            ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS',
+          { values: [[today(), 'Coffee', '5.00']] });
+        show('out2', 'pass', 'Wrote the first row: ' + today() + ', Coffee, 5.00.');
+      } catch (e) {
+        show('out2', 'fail', 'Created the Sheet but could not write the row. ' + explain(e.status), e.raw);
+      }
+      $('btnCreate').disabled = false;
+    }
+
+    // ---------- 3. Share with another account ----------
+
+    async function shareSheet() {
+      clearOut('out3');
+      if (needSignIn('out3')) return;
+      if (!createdSheetId) { show('out3', 'fail', 'There is no test Sheet yet. Do step 2 first.'); return; }
+      const email = $('shareEmail').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { show('out3', 'fail', 'That does not look like an email address.'); return; }
+      $('btnShare').disabled = true;
+      try {
+        const perm = await callGoogle('POST',
+          DRIVE + '/files/' + encodeURIComponent(createdSheetId) + '/permissions?sendNotificationEmail=true',
+          { type: 'user', role: 'writer', emailAddress: email });
+        show('out3', 'pass', 'Shared. That account can now edit the Sheet and Google has emailed them a link.', perm,
+          sheetUrl(createdSheetId));
+        show('out3', 'info', 'Next: sign out above and sign in as that account. Do step 5 FIRST with this ID: ' + createdSheetId + ' — then step 4.');
+      } catch (e) {
+        show('out3', 'fail', 'Sharing failed. ' + explain(e.status), e.raw);
+      }
+      $('btnShare').disabled = false;
+    }
+
+    // ---------- 4. Picker ----------
+
+    // Called when https://apis.google.com/js/api.js has loaded.
+    function gapiLoaded() {
+      gapi.load('client:picker', () => { pickerReady = true; setButtons(); });
+    }
+
+    function openPicker() {
+      clearOut('out4');
+      if (needSignIn('out4')) return;
+      const view = new google.picker.View(google.picker.ViewId.DOCS);
+      view.setMimeTypes('application/vnd.google-apps.spreadsheet');
+      const picker = new google.picker.PickerBuilder()
+        .setDeveloperKey(API_KEY)
+        .setAppId(PROJECT_NUMBER) // grants this app (drive.file) access to the file that is picked
+        .setOAuthToken(accessToken)
+        .addView(view)
+        .setCallback(onPicked)
+        .build();
+      picker.setVisible(true);
+    }
+
+    async function onPicked(data) {
+      if (data.action !== google.picker.Action.PICKED) return;
+      const doc = data[google.picker.Response.DOCUMENTS][0];
+      const id = doc[google.picker.Document.ID];
+      show('out4', 'info', 'Picked Sheet ID ' + id, null, sheetUrl(id));
+      await readAndAppend(id);
+    }
+
+    async function readAndAppend(id) {
+      const base = SHEETS + '/' + encodeURIComponent(id) + '/values/';
+      try {
+        const got = await callGoogle('GET', base + encodeURIComponent('A1:C20'));
+        const rows = got.values || [];
+        show('out4', 'pass', 'Read the Sheet after picking. It has ' + rows.length + ' row(s).', got);
+      } catch (e) {
+        show('out4', 'fail', 'Could not read the picked Sheet. ' + explain(e.status), e.raw);
+      }
+      try {
+        const res = await callGoogle('POST',
+          base + encodeURIComponent('A1:C1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS',
+          { values: [[today(), 'Lunch', '12.00']] });
+        show('out4', 'pass', 'Added a row: ' + today() + ', Lunch, 12.00. Editing a shared Sheet works.', res.updates || res);
+      } catch (e) {
+        show('out4', 'fail', 'Could not add a row to the picked Sheet. ' + explain(e.status), e.raw);
+      }
+    }
+
+    // ---------- 5. Direct read, no Picker ----------
+
+    async function tryDirect() {
+      clearOut('out5');
+      if (needSignIn('out5')) return;
+      const id = parseSheetId($('sheetId').value);
+      if (!id) { show('out5', 'fail', 'That is not a Sheet ID or Sheets link.'); return; }
+      $('btnDirect').disabled = true;
+      try {
+        const got = await callGoogle('GET', SHEETS + '/' + encodeURIComponent(id) + '/values/' + encodeURIComponent('A1:C20'));
+        show('out5', 'info',
+          'Google ALLOWED reading this Sheet without the picker. So picking may not be required — unless this ' +
+          'account created this Sheet with this page, or already picked it before (both give access).', got);
+      } catch (e) {
+        if (e.status === 403 || e.status === 404) {
+          show('out5', 'pass',
+            'Google BLOCKED it, as expected with drive.file. Result: the app needs the picker to open a Sheet shared by someone else. ' +
+            explain(e.status), e.raw);
+        } else {
+          show('out5', 'fail', 'The test did not run cleanly, so we learned nothing. ' + explain(e.status), e.raw);
+        }
+      }
+      $('btnDirect').disabled = false;
+    }
+
+    $('btnSignIn').addEventListener('click', signIn);
+    $('btnSignOut').addEventListener('click', signOut);
+    $('btnCreate').addEventListener('click', createSheet);
+    $('btnShare').addEventListener('click', shareSheet);
+    $('btnPick').addEventListener('click', openPicker);
+    $('btnDirect').addEventListener('click', tryDirect);
+    setButtons();
+  </script>
+  <script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+  <script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+</body>
+</html>
