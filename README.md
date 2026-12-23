@@ -85,6 +85,8 @@ The key answers:
 
 When finished, delete the test Sheet from Drive A and, if you like, the `fincash-test` repository.
 
-## Android test app
-`download.html` (https://ptlpranav2504.github.io/fincash-test/download.html) offers `fincash-<build>.apk` (the calm app) and `celsior-<build>.apk` (the full app), test builds (a new file name per build, so no cached copy is served).
-It is a copy of the private repo's latest test build, made by hand: it does not update by itself.
+## The two websites
+- Fincash: https://ptlpranav2504.github.io/fincash-test/fincash/
+- Celsior: https://ptlpranav2504.github.io/fincash-test/celsior/
+
+Each has its Android test build beside it, with the build number in the file name so no old copy is served. They are copies, made by hand from the private repo: they do not update by themselves.
