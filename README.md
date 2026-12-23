@@ -86,7 +86,4 @@ The key answers:
 When finished, delete the test Sheet from Drive A and, if you like, the `fincash-test` repository.
 
 ## The two websites
-- Fincash: https://ptlpranav2504.github.io/fincash-test/fincash/
-- Celsior: https://ptlpranav2504.github.io/fincash-test/celsior/
-
-Each has its Android test build beside it, with the build number in the file name so no old copy is served. They are copies, made by hand from the private repo: they do not update by themselves.
+They moved to https://github.com/ptlpranav2504/ptlpranav2504.github.io. `fincash/` and `celsior/` here only send people there.
